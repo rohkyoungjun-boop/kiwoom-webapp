@@ -67,6 +67,11 @@ body {
   color: var(--tg-theme-hint-color, #888);
   pointer-events: none;
 }
+.field .hint {
+  font-size: 12px;
+  color: var(--tg-theme-hint-color, #888);
+  margin-top: 4px;
+}
 .field .input-wrap {
   position: relative;
 }
@@ -84,7 +89,7 @@ body {
 <div class="field">
   <label class="buy">📌 매수가</label>
   <div class="input-wrap">
-    <input type="number" id="entry" inputmode="numeric" placeholder="0">
+    <input type="text" id="entry" inputmode="numeric" autocomplete="off" data-comma="1" placeholder="0">
     <span class="unit">원</span>
   </div>
 </div>
@@ -92,7 +97,7 @@ body {
 <div class="field">
   <label class="stop">🛑 손절가</label>
   <div class="input-wrap">
-    <input type="number" id="stoploss" inputmode="numeric" placeholder="0">
+    <input type="text" id="stoploss" inputmode="numeric" autocomplete="off" data-comma="1" placeholder="0">
     <span class="unit">원</span>
   </div>
 </div>
@@ -100,7 +105,7 @@ body {
 <div class="field">
   <label class="target">🎯 1차 매도가</label>
   <div class="input-wrap">
-    <input type="number" id="target1" inputmode="numeric" placeholder="0">
+    <input type="text" id="target1" inputmode="numeric" autocomplete="off" data-comma="1" placeholder="0">
     <span class="unit">원</span>
   </div>
 </div>
@@ -108,9 +113,10 @@ body {
 <div class="field">
   <label class="target">🎯 2차 매도가</label>
   <div class="input-wrap">
-    <input type="number" id="target2" inputmode="numeric" placeholder="0">
+    <input type="text" id="target2" inputmode="numeric" autocomplete="off" data-comma="1" placeholder="0">
     <span class="unit">원</span>
   </div>
+    <div class="hint">없으면 0을 입력하세요</div>
 </div>
 
 <div class="divider"></div>
@@ -137,28 +143,58 @@ const currentPrice = params.get('price') || '';
 document.getElementById('stockInfo').textContent =
   name ? `${name} (${ticker}) | 현재가: ${Number(currentPrice).toLocaleString()}원` : '';
 
+// 쉼표 서식 — 가격 칸 4개만(투자금액 칸은 제외)
+function digitsOnly(s) { return String(s).replace(/[^0-9]/g, ''); }
+function withCommas(d) {
+  d = d.replace(/^0+(?=\d)/, '');   // 앞자리 0 정리("0" 하나는 유지)
+  return d.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function attachComma(el) {
+  el.addEventListener('input', function () {
+    const before = el.value;
+    const caret = (el.selectionStart == null) ? before.length : el.selectionStart;
+    const digitsLeft = digitsOnly(before.slice(0, caret)).length;
+    const formatted = withCommas(digitsOnly(before));
+    el.value = formatted;
+    let pos = 0, seen = 0;
+    while (pos < formatted.length && seen < digitsLeft) {
+      if (formatted[pos] !== ',') seen++;
+      pos++;
+    }
+    try { el.setSelectionRange(pos, pos); } catch (e) {}
+  });
+}
+document.querySelectorAll('input[data-comma]').forEach(attachComma);
+
 // MainButton 설정
 tg.MainButton.setText('✅ 주문 확정');
 tg.MainButton.show();
 
-tg.MainButton.onClick(function() {
-  const entry = document.getElementById('entry').value;
-  const stoploss = document.getElementById('stoploss').value;
-  const target1 = document.getElementById('target1').value;
-  const target2 = document.getElementById('target2').value;
-  const amount = document.getElementById('amount').value;
-
-  if (!entry || !stoploss || !target1 || !target2 || !amount) {
-    tg.showAlert('모든 항목을 입력해주세요.');
+function submitOrder() {
+  const FIELDS = [
+    ['entry', '매수가'], ['stoploss', '손절가'],
+    ['target1', '1차 매도가'], ['target2', '2차 매도가'], ['amount', '투자금액']
+  ];
+  const val = function (id) { return document.getElementById(id).value; };
+  const blanks = FIELDS.filter(function (f) { return String(val(f[0])).trim() === ''; })
+                       .map(function (f) { return f[1]; });
+  if (blanks.length > 0) {
+    tg.showAlert('빈칸은 안 됩니다: ' + blanks.join(', ') + '. 모든 칸을 채워주세요. 2차 매도가가 없으면 0을 입력하세요.');
     return;
   }
+
+  const entry = digitsOnly(val('entry'));
+  const stoploss = digitsOnly(val('stoploss'));
+  const target1 = digitsOnly(val('target1'));
+  const target2 = digitsOnly(val('target2'));
+  const amount = val('amount');   // 투자금액 = 숫자칸 그대로(쉼표 없음, 만원 단위)
 
   if (Number(entry) <= 0) {
     tg.showAlert('매수가를 입력해주세요.');
     return;
   }
 
-  // 봇으로 데이터 전송
+  // 봇으로 데이터 전송 (키·순서·단위 HEAD와 동일)
   tg.sendData(JSON.stringify({
     ticker: ticker,
     name: name,
@@ -168,7 +204,8 @@ tg.MainButton.onClick(function() {
     target2: Number(target2),
     amount: Number(amount)
   }));
-});
+}
+tg.MainButton.onClick(submitOrder);
 </script>
 </body>
 </html>
