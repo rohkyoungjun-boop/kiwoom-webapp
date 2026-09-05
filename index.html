@@ -129,6 +129,8 @@ body {
   </div>
 </div>
 
+<div style="font-size:11px; color: var(--tg-theme-hint-color, #888); text-align:right; margin-top:10px;">입력화면 v1.1</div>
+
 <script>
 const tg = window.Telegram.WebApp;
 tg.ready();
@@ -176,7 +178,11 @@ function submitOrder() {
     ['target1', '1차 매도가'], ['target2', '2차 매도가'], ['amount', '투자금액']
   ];
   const val = function (id) { return document.getElementById(id).value; };
-  const blanks = FIELDS.filter(function (f) { return String(val(f[0])).trim() === ''; })
+  // 빈칸 판정: 가격 칸 4개는 숫자가 하나도 없으면 빈칸, 투자금액은 공백 제거 후 빈 문자열
+  const isBlank = function (id) {
+    return (id === 'amount') ? String(val(id)).trim() === '' : digitsOnly(val(id)) === '';
+  };
+  const blanks = FIELDS.filter(function (f) { return isBlank(f[0]); })
                        .map(function (f) { return f[1]; });
   if (blanks.length > 0) {
     tg.showAlert('빈칸은 안 됩니다: ' + blanks.join(', ') + '. 모든 칸을 채워주세요. 2차 매도가가 없으면 0을 입력하세요.');
