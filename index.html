@@ -44,7 +44,7 @@ body {
 .field label.amount { color: #70a1ff; }
 .field input {
   width: 100%;
-  padding: 14px 12px;
+  padding: 14px 60px 14px 12px;   /* 오른쪽 여백 = 단위 글자 자리(숫자가 원·만원을 가리지 않게) */
   font-size: 18px;
   font-weight: 600;
   text-align: right;
@@ -60,7 +60,7 @@ body {
 }
 .field .unit {
   position: absolute;
-  right: 28px;
+  right: 14px;
   top: 50%;
   transform: translateY(-50%);
   font-size: 14px;
@@ -124,7 +124,7 @@ body {
 <div class="field">
   <label class="amount">💰 투자금액</label>
   <div class="input-wrap">
-    <input type="number" id="amount" inputmode="numeric" placeholder="0">
+    <input type="text" id="amount" inputmode="numeric" autocomplete="off" data-digits="1" placeholder="0">
     <span class="unit">만원</span>
   </div>
 </div>
@@ -168,6 +168,15 @@ function attachComma(el) {
 }
 document.querySelectorAll('input[data-comma]').forEach(attachComma);
 
+// 투자금액 칸 — 숫자만(쉼표 없음, 만원 단위). 숫자칸 화살표 제거를 위해 글자칸으로 통일
+function attachDigits(el) {
+  el.addEventListener('input', function () {
+    const cleaned = digitsOnly(el.value).replace(/^0+(?=\d)/, '');
+    if (cleaned !== el.value) el.value = cleaned;
+  });
+}
+document.querySelectorAll('input[data-digits]').forEach(attachDigits);
+
 // MainButton 설정
 tg.MainButton.setText('✅ 주문 확정');
 tg.MainButton.show();
@@ -178,9 +187,9 @@ function submitOrder() {
     ['target1', '1차 매도가'], ['target2', '2차 매도가'], ['amount', '투자금액']
   ];
   const val = function (id) { return document.getElementById(id).value; };
-  // 빈칸 판정: 가격 칸 4개는 숫자가 하나도 없으면 빈칸, 투자금액은 공백 제거 후 빈 문자열
+  // 빈칸 판정: 5칸 모두 숫자가 하나도 없으면 빈칸("0"은 빈칸 아님)
   const isBlank = function (id) {
-    return (id === 'amount') ? String(val(id)).trim() === '' : digitsOnly(val(id)) === '';
+    return digitsOnly(val(id)) === '';
   };
   const blanks = FIELDS.filter(function (f) { return isBlank(f[0]); })
                        .map(function (f) { return f[1]; });
@@ -193,7 +202,7 @@ function submitOrder() {
   const stoploss = digitsOnly(val('stoploss'));
   const target1 = digitsOnly(val('target1'));
   const target2 = digitsOnly(val('target2'));
-  const amount = val('amount');   // 투자금액 = 숫자칸 그대로(쉼표 없음, 만원 단위)
+  const amount = digitsOnly(val('amount'));   // 투자금액 = 숫자만(쉼표 없음, 만원 단위)
 
   if (Number(entry) <= 0) {
     tg.showAlert('매수가를 입력해주세요.');
